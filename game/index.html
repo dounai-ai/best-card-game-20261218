@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonmilk Duel — a tiny card roguelike</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(1200px 700px at 50% -10%,#3b2d63,#17122b 55%,#0d0a1c);color:#f6ecd7;min-height:100vh;overflow-x:hidden}
+#app{max-width:1180px;margin:0 auto;padding:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:34px;letter-spacing:1px}h1 span{color:#ffd76a}
+.sub{opacity:.85;font-style:italic}
+button{font-family:inherit;cursor:pointer;border:1px solid #ffd76a;background:#2a2148;color:#ffe9b0;border-radius:10px;padding:9px 16px;font-size:15px}
+button:hover{background:#3a2d63}button:disabled{opacity:.4;cursor:default}
+#hud{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.pill{background:rgba(255,255,255,.08);border:1px solid rgba(255,215,106,.35);border-radius:999px;padding:6px 14px;font-size:15px}
+.pill b{color:#ffd76a}
+#arena{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fighter{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));border:1px solid rgba(255,215,106,.3);border-radius:18px;padding:18px;text-align:center;position:relative;transition:transform .15s}
+.fighter.hit{animation:shake .35s}@keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.avatar{font-size:92px;line-height:1.1;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+.name{font-size:22px;margin:4px 0}.intent{color:#ffb3b3;min-height:22px;font-style:italic}
+.bar{height:16px;background:#241c40;border-radius:999px;overflow:hidden;margin:8px 0;border:1px solid rgba(255,255,255,.2)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff7a7a,#ffb35c);transition:width .4s}
+.bar.me i{background:linear-gradient(90deg,#7ee2a8,#ffd76a)}
+.status{min-height:24px}.chip{display:inline-block;background:#3a2d63;border-radius:999px;padding:2px 10px;margin:2px;font-size:13px}
+#log{background:rgba(0,0,0,.35);border-radius:12px;padding:10px 14px;height:86px;overflow:auto;margin:14px 0;font-size:15px;line-height:1.45}
+#hand{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;min-height:212px}
+.card{width:158px;height:212px;border-radius:16px;padding:12px;cursor:pointer;position:relative;color:#2b1d0e;background:linear-gradient(160deg,#fff3d6,#f3d9a4);border:3px solid #b98a3e;box-shadow:0 10px 22px rgba(0,0,0,.45);transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-14px) rotate(-1deg);box-shadow:0 20px 30px rgba(0,0,0,.55)}
+.card.rare{background:linear-gradient(160deg,#e6dcff,#b9a7ff);border-color:#7a5fd0}
+.card .cost{position:absolute;top:-10px;left:-10px;width:36px;height:36px;border-radius:50%;background:#ffd76a;border:3px solid #b98a3e;display:grid;place-items:center;font-weight:bold;font-size:18px}
+.card .icon{font-size:52px;text-align:center;margin:8px 0 2px}
+.card .t{font-weight:bold;text-align:center;font-size:17px}
+.card .d{font-size:13.5px;text-align:center;margin-top:6px;line-height:1.35}
+.card.unaffordable{filter:grayscale(.7) brightness(.75)}
+#controls{display:flex;justify-content:center;gap:12px;margin:16px 0}
+#end{font-size:18px;padding:12px 30px;background:#ffd76a;color:#2b1d0e;font-weight:bold}
+.overlay{position:fixed;inset:0;background:rgba(10,7,24,.88);display:grid;place-items:center;z-index:9}
+.panel{background:linear-gradient(180deg,#2c2250,#1d1738);border:1px solid #ffd76a;border-radius:20px;padding:30px 36px;max-width:760px;text-align:center;box-shadow:0 30px 60px rgba(0,0,0,.6)}
+.panel h2{margin-top:0;font-size:30px}.choices{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.float{position:absolute;font-size:30px;font-weight:bold;color:#ffd76a;animation:rise 1s forwards;pointer-events:none;text-shadow:0 2px 6px #000}
+@keyframes rise{to{transform:translateY(-70px);opacity:0}}
+footer{text-align:center;opacity:.6;font-size:13px;margin:10px}
+@media(max-width:760px){#arena{grid-template-columns:1fr}.avatar{font-size:64px}}
+</style></head><body><div id="app">
+<header><div><h1>🌙 Moonmilk <span>Duel</span></h1><div class="sub">Brew courage. Play cards. Outlast the Night Kitchen.</div></div>
+<div><button id="soundBtn">🔊 Sound</button> <button id="helpBtn">How to play</button> <button id="restartBtn">Restart run</button></div></header>
+<div id="hud"></div>
+<div id="arena">
+ <section class="fighter" id="meBox"><div class="avatar" id="meAvatar">🧑‍🍳</div><div class="name">You, the Moonmilk Brewer</div>
+ <div class="bar me"><i id="meHp"></i></div><div id="meHpText"></div><div class="status" id="meStatus"></div></section>
+ <section class="fighter" id="foeBox"><div class="avatar" id="foeAvatar">🦉</div><div class="name" id="foeName"></div>
+ <div class="intent" id="foeIntent"></div><div class="bar"><i id="foeHp"></i></div><div id="foeHpText"></div><div class="status" id="foeStatus"></div></section>
+</div>
+<div id="log"></div>
+<div id="hand"></div>
+<div id="controls"><button id="end">End turn ▶</button></div>
+<footer>Offline single-file game · no network · keyboard: 1–5 play a card, E end turn</footer>
+</div><div id="modal"></div>
+<script>
+'use strict';
+// ---------- data ----------
+const CARDS={
+ jab:{name:'Cinnamon Jab',icon:'🥄',cost:1,text:'Deal 6 damage.',fn:s=>hitFoe(6)},
+ ladle:{name:'Heavy Ladle',icon:'🍳',cost:2,text:'Deal 11 damage.',fn:s=>hitFoe(11)},
+ shield:{name:'Foam Shield',icon:'🫧',cost:1,text:'Gain 8 Block.',fn:s=>gainBlock(8)},
+ sip:{name:'Warm Sip',icon:'🥛',cost:1,text:'Heal 5. Draw 1.',fn:s=>{heal(5);draw(1)}},
+ spice:{name:'Chili Dust',icon:'🌶️',cost:1,text:'Apply 3 Burn.',fn:s=>{s.foe.burn+=3;log('🌶️ Chili dust! Enemy burns.') }},
+ honey:{name:'Honey Veil',icon:'🍯',cost:2,text:'Gain 12 Block. Heal 3.',fn:s=>{gainBlock(12);heal(3)}},
+ combo:{name:'Double Stir',icon:'🌀',cost:1,text:'Deal 4 damage twice.',fn:s=>{hitFoe(4);hitFoe(4)}},
+ focus:{name:'Moon Focus',icon:'🌕',cost:0,text:'Gain 1 Energy. Draw 1.',rare:1,fn:s=>{s.energy++;draw(1)}},
+ meteor:{name:'Cocoa Meteor',icon:'☄️',cost:3,text:'Deal 20 damage.',rare:1,fn:s=>hitFoe(20)},
+ drain:{name:'Velvet Drain',icon:'🍷',cost:2,text:'Deal 8. Heal half dealt.',rare:1,fn:s=>{const d=hitFoe(8);heal(Math.floor(d/2))}},
+ guard:{name:'Pan Lid Guard',icon:'🛡️',cost:1,text:'Gain 6 Block. Next card costs 0.',fn:s=>{gainBlock(6);s.freeNext=true}},
+ encore:{name:'Encore Pour',icon:'🎵',cost:2,text:'Draw 3 cards.',rare:1,fn:s=>draw(3)},
+};
+const FOES=[
+ {name:'Insomnia Owl',avatar:'🦉',hp:34,moves:[['peck',7],['peck',7],['screech',4]]},
+ {name:'Grumpy Kettle',avatar:'🫖',hp:46,moves:[['steam',9],['rattle',6],['steam',11]]},
+ {name:'The Midnight Fridge',avatar:'🧊',hp:62,moves:[['chill',10],['slam',13],['chill',8]]},
+ {name:'Lord Leftovers',avatar:'👑',hp:84,moves:[['feast',12],['slam',15],['feast',10],['slam',17]]},
+];
+const REWARDS=['spice','honey','combo','focus','meteor','drain','guard','encore'];
+// ---------- state ----------
+let S;
+function newRun(){
+ S={stage:0,turn:1,energy:3,maxEnergy:3,me:{hp:52,max:52,block:0},foe:null,
+ deck:['jab','jab','jab','ladle','shield','shield','sip','combo'],hand:[],discard:[],freeNext:false,over:false,sound:true};
+ startFight();log('🌙 A new night begins. The kitchen is awake…');log('💡 Tip: read the enemy intent, Block the big hits, Burn melts bosses.');
+}
+function startFight(){
+ const f=FOES[S.stage];
+ S.foe={name:f.name,avatar:f.avatar,hp:f.hp,max:f.hp,block:0,burn:0,moveIdx:0,moves:f.moves};
+ S.energy=S.maxEnergy;S.me.block=0;S.hand=[];S.discard=[];
+ shuffle(S.deck);draw(5);render();
+ log(`⚔️ Stage ${S.stage+1}: ${f.name} appears (${f.hp} HP)!`);
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
+function draw(n){for(let i=0;i<n;i++){if(!S.deck.length){S.deck=S.discard;S.discard=[];shuffle(S.deck);if(!S.deck.length)break}S.hand.push(S.deck.pop())}}
+function log(m){const el=document.getElementById('log');el.innerHTML+=m+'<br>';el.scrollTop=el.scrollHeight}
+function beep(f=440,d=.08){if(!S.sound)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.12,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+d);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+d)}catch(e){}}
+function floatText(boxId,text,color){const b=document.getElementById(boxId),s=document.createElement('span');s.className='float';s.textContent=text;s.style.left=(35+Math.random()*30)+'%';s.style.top='30%';if(color)s.style.color=color;b.appendChild(s);setTimeout(()=>s.remove(),1000)}
+function hitFoe(n){const blocked=Math.min(S.foe.block,n);S.foe.block-=blocked;const dealt=n-blocked;S.foe.hp-=dealt;
+ document.getElementById('foeBox').classList.remove('hit');void document.getElementById('foeBox').offsetWidth;document.getElementById('foeBox').classList.add('hit');
+ floatText('foeBox','-'+dealt,'#ffb35c');beep(220,.1);log(`💥 Dealt ${dealt} damage${blocked?` (${blocked} blocked)`:''}.`);checkWin();return dealt}
+function gainBlock(n){S.me.block+=n;floatText('meBox','🛡️+'+n,'#9fe8ff');beep(520,.08);log(`🛡️ Gained ${n} Block.`)}
+function heal(n){const h=Math.min(n,S.me.max-S.me.hp);S.me.hp+=h;if(h>0){floatText('meBox','+'+h+' ❤️','#7ee2a8');log(`❤️ Healed ${h}.`)}}
+function playCard(i){
+ if(S.over)return;const id=S.hand[i],c=CARDS[id];const cost=S.freeNext?0:c.cost;
+ if(S.energy<cost){log('⚡ Not enough energy!');beep(140,.12);return}
+ S.energy-=cost;S.freeNext=false;S.hand.splice(i,1);S.discard.push(id);
+ log(`${c.icon} You play <b>${c.name}</b>.`);c.fn(S);render();
+}
+function checkWin(){
+ if(S.foe.hp>0||S.over)return;
+ if(S.stage>=FOES.length-1){S.over=true;showModal('🏆 Dawn breaks!','You defeated Lord Leftovers and saved breakfast for the whole street.<br><br>Final HP: '+S.me.hp+' / '+S.me.max,[['Play again',()=>{hideModal();newRun()}]]);beep(880,.3);return}
+ S.stage++;heal(10);
+ const picks=shuffle([...REWARDS]).slice(0,3);
+ showModal('✨ Stage cleared!','Rest a moment (+10 HP). Choose a card to add to your deck:',
+  picks.map(id=>[`${CARDS[id].icon} ${CARDS[id].name} — ${CARDS[id].text}`,()=>{S.deck.push(id);hideModal();startFight()}])
+  .concat([['Skip reward',()=>{hideModal();startFight()}]]));
+}
+function endTurn(){
+ if(S.over)return;
+ S.discard.push(...S.hand);S.hand=[];
+ // burn ticks
+ if(S.foe.burn>0){S.foe.hp-=S.foe.burn;log(`🔥 Burn deals ${S.foe.burn}.`);S.foe.burn=Math.max(0,S.foe.burn-1);checkWin();if(S.over||S.foe.hp<=0){render();return}}
+ const [move,dmg]=S.foe.moves[S.foe.moveIdx%S.foe.moves.length];S.foe.moveIdx++;
+ const blocked=Math.min(S.me.block,dmg);S.me.block-=blocked;const dealt=dmg-blocked;S.me.hp-=dealt;
+ document.getElementById('meBox').classList.remove('hit');void document.getElementById('meBox').offsetWidth;document.getElementById('meBox').classList.add('hit');
+ floatText('meBox','-'+dealt,'#ff8a8a');beep(160,.15);
+ log(`${S.foe.avatar} ${S.foe.name} uses <b>${move}</b> for ${dealt}${blocked?` (${blocked} blocked)`:''}.`);
+ if(S.me.hp<=0){S.over=true;render();showModal('💤 The milk went cold…',`You fell on stage ${S.stage+1} against ${S.foe.name}. The kitchen wins tonight — try a different deck path.`,[['Try again',()=>{hideModal();newRun()}]]);return}
+ S.turn++;S.energy=S.maxEnergy;S.me.block=0;draw(5);render();
+}
+function intentText(){const[m,d]=S.foe.moves[S.foe.moveIdx%S.foe.moves.length];return `Intent: ${m} for ${d} damage`}
+function render(){
+ document.getElementById('hud').innerHTML=
+  `<span class="pill">Stage <b>${S.stage+1}/${FOES.length}</b></span><span class="pill">Turn <b>${S.turn}</b></span>`+
+  `<span class="pill">⚡ Energy <b>${S.energy}/${S.maxEnergy}</b></span><span class="pill">Deck <b>${S.deck.length}</b></span>`+
+  `<span class="pill">Discard <b>${S.discard.length}</b></span>`+(S.freeNext?'<span class="pill">🎁 Next card free</span>':'');
+ document.getElementById('meHp').style.width=Math.max(0,S.me.hp/S.me.max*100)+'%';
+ document.getElementById('meHpText').textContent=`❤️ ${Math.max(0,S.me.hp)} / ${S.me.max}`;
+ document.getElementById('meStatus').innerHTML=S.me.block?`<span class="chip">🛡️ Block ${S.me.block}</span>`:'';
+ document.getElementById('foeAvatar').textContent=S.foe.avatar;
+ document.getElementById('foeName').textContent=S.foe.name;
+ document.getElementById('foeIntent').textContent=intentText();
+ document.getElementById('foeHp').style.width=Math.max(0,S.foe.hp/S.foe.max*100)+'%';
+ document.getElementById('foeHpText').textContent=`❤️ ${Math.max(0,S.foe.hp)} / ${S.foe.max}`;
+ document.getElementById('foeStatus').innerHTML=(S.foe.block?`<span class="chip">🛡️ Block ${S.foe.block}</span>`:'')+(S.foe.burn?`<span class="chip">🔥 Burn ${S.foe.burn}</span>`:'');
+ document.getElementById('hand').innerHTML=S.hand.map((id,i)=>{const c=CARDS[id];const cost=S.freeNext?0:c.cost;
+  return `<div class="card ${c.rare?'rare':''} ${S.energy<cost?'unaffordable':''}" onclick="playCard(${i})" title="Key ${i+1}">
+  <div class="cost">${cost}</div><div class="icon">${c.icon}</div><div class="t">${c.name}</div><div class="d">${c.text}</div></div>`}).join('')
+  ||'<div style="align-self:center;opacity:.7">No cards — end your turn.</div>';
+}
+function showModal(title,body,buttons){
+ document.getElementById('modal').innerHTML=`<div class="overlay"><div class="panel"><h2>${title}</h2><p>${body}</p>
+ <div class="choices">${buttons.map((b,i)=>`<button data-i="${i}">${b[0]}</button>`).join('')}</div></div></div>`;
+ document.querySelectorAll('#modal button').forEach((el,i)=>el.onclick=()=>buttons[i][1]());
+}
+function hideModal(){document.getElementById('modal').innerHTML=''}
+document.getElementById('end').onclick=endTurn;
+document.getElementById('restartBtn').onclick=()=>{hideModal();newRun()};
+document.getElementById('soundBtn').onclick=e=>{S.sound=!S.sound;e.target.textContent=S.sound?'🔊 Sound':'🔇 Muted'};
+document.getElementById('helpBtn').onclick=()=>showModal('How to play',
+ 'Each turn you draw 5 cards and get 3 ⚡ energy. Click a card to play it. The enemy telegraphs its next hit under its name — Block absorbs damage, Burn ticks every turn. Clear 4 stages, drafting a new card after each win. Keys 1–5 play cards, E ends turn.',
+ [['Got it',hideModal]]);
+document.addEventListener('keydown',e=>{if(e.key>='1'&&e.key<='5')playCard(+e.key-1);if(e.key.toLowerCase()==='e')endTurn()});
+// screenshot/demo hooks: ?demo=1 plays a few cards for a lively frame
+newRun();
+if(new URLSearchParams(location.search).has('demo')){
+ S.hand=['meteor','spice','honey','combo','focus'];S.energy=3;render();
+ setTimeout(()=>{playCard(1);playCard(2);render()},50);
+}
+if(new URLSearchParams(location.search).has('boss')){S.stage=3;startFight();S.hand=['meteor','drain','encore','guard','combo'];render()}
+</script></body></html>
