@@ -1,0 +1,40 @@
+name: Extract entry archive
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/extract-entry.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract archive into repository root
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="best-card-game-20261218-entry.zip"
+          unzip -l "$archive"
+          tmp="$(mktemp -d)"
+          unzip -q "$archive" -d "$tmp"
+          rm -rf "$tmp/.git" "$tmp/__MACOSX"
+          find "$tmp" -name .DS_Store -delete
+          mapfile -t entries < <(find "$tmp" -mindepth 1 -maxdepth 1 -print)
+          src="$tmp"
+          if [ "${#entries[@]}" -eq 1 ] && [ -d "${entries[0]}" ]; then
+            src="${entries[0]}"
+          fi
+          echo "Extracting from: $src"
+          find "$src" -mindepth 1 -print | sort
+          cp -a "$src"/. ./
+          rm -f "$archive"
+          rm -f .github/workflows/extract-entry.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Add best card game files"
+          git push origin HEAD:main
